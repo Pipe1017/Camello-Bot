@@ -1,5 +1,5 @@
 import asyncio
-from app.database import Database, Profile
+from app.database import Database, Profile, Job
 from app.services.job_matcher import JobMatcherService
 from app.scrapers.sources import get_scrapers
 from app.ai.evaluator import evaluator
@@ -15,29 +15,33 @@ async def test_scrapers():
     total = 0
     
     for scraper_class in scrapers:
-        async with scraper_class as scraper:
-            jobs = await scraper.search(
-                ["analista de datos", "ingeniero de datos", "ingeniero mecánico"], 
-                ["Medellín", "Colombia"]
-            )
-            total += len(jobs)
-            print(f"\n📋 {scraper.source_name.upper()}: {len(jobs)} ofertas")
-            for j in jobs[:3]:
-                print(f"   • {j.title}")
-                print(f"     {j.company} | {j.location or 'Sin ubicación'}")
-                if j.salary_raw:
-                    print(f"     💰 {j.salary_raw}")
+        try:
+            async with scraper_class as scraper:
+                jobs = await scraper.search(
+                    ["analista de datos", "ingeniero de datos", "ingeniero mecánico"], 
+                    ["Medellín", "Colombia"]
+                )
+                total += len(jobs)
+                with_desc = sum(1 for j in jobs if j.description)
+                print(f"\n📋 {scraper.source_name.upper()}: {len(jobs)} ofertas ({with_desc} con descripción)")
+                for j in jobs[:3]:
+                    print(f"   • {j.title}")
+                    print(f"     {j.company} | {j.location or 'Sin ubicación'}")
+                    if j.salary_raw:
+                        print(f"     💰 {j.salary_raw}")
+                    if j.description:
+                        print(f"     📝 {j.description[:100]}...")
+        except Exception as e:
+            print(f"\n❌ {scraper_class.source_name}: {e}")
     
     print(f"\n{'='*60}")
     print(f"📊 TOTAL: {total} ofertas de {len(scrapers)} fuentes")
 
 async def test_ai():
-    """Probar IA"""
+    """Probar DeepSeek AI"""
     print("\n" + "=" * 60)
-    print("🤖 PROBANDO IA")
+    print("🤖 PROBANDO DEEPSEEK AI")
     print("=" * 60)
-    
-    from app.database import Profile, Job
     
     profile = Profile(
         id=1, name="Test", telegram_chat_id=123,
@@ -52,15 +56,20 @@ async def test_ai():
         title="Ingeniero de Datos", company="EPM",
         salary_raw="$8.000.000 - $12.000.000",
         location="Medellín", source="test",
-        description="Python, SQL, experiencia en energía"
+        description="Buscamos Ingeniero de Datos con experiencia en Python, SQL, ETL pipelines. "
+                    "Conocimientos en AWS o GCP. Experiencia mínima 3 años en sector energético."
     )
     
     print(f"\n📝 Evaluando: {job.title} @ {job.company}")
+    print(f"   Con descripción: Sí ({len(job.description)} chars)")
     result = await evaluator.evaluate(profile, job)
     
     print(f"\n📊 RESULTADO:")
     print(f"   Score: {result.get('score', 'N/A')}/10")
     print(f"   Recomendación: {result.get('recommendation', 'N/A')}")
+    print(f"   Skills match: {result.get('match_skills', [])}")
+    print(f"   Skills faltantes: {result.get('missing_skills', [])}")
+    print(f"   Salario: {result.get('salary_analysis', 'N/A')}")
     print(f"   Resumen: {result.get('summary', 'N/A')}")
 
 async def test_full_flow():

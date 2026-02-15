@@ -23,14 +23,15 @@ async def scheduled_search():
         stats = await matcher.run_full_search(notify_callback=bot.send_job_notification)
         print(f"✅ Completada: {stats}")
     except Exception as e:
-        print(f"❌ Error: {e}")
+        print(f"❌ Error en búsqueda programada: {e}")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global bot, scheduler, matcher
     
-    print("🚀 Iniciando Job Hunter...")
+    print("🚀 Iniciando Job Hunter v2...")
+    print(f"🤖 IA: DeepSeek ({settings.deepseek_model})")
     
     await db.init_db()
     print("✅ Base de datos inicializada")
@@ -45,15 +46,16 @@ async def lifespan(app: FastAPI):
         scheduled_search,
         trigger=IntervalTrigger(hours=settings.search_interval_hours),
         id="job_search",
-        replace_existing=True
+        replace_existing=True,
     )
     scheduler.start()
     print(f"⏰ Scheduler: cada {settings.search_interval_hours} horas")
     
-    print("\n✅ Job Hunter listo!")
+    print(f"\n✅ Job Hunter v2 listo!")
     print(f"📱 Bot: @{(await bot.app.bot.get_me()).username}")
     print(f"🌐 API: http://localhost:8000")
-    print(f"📊 Admin: {settings.telegram_admin_chat_id}\n")
+    print(f"📊 Admin: {settings.telegram_admin_chat_id}")
+    print(f"🔍 Fuentes: LinkedIn, Computrabajo, ElEmpleo, Magneto, ISA, Argos, Hatch, Siemens\n")
     
     yield
     
@@ -63,12 +65,12 @@ async def lifespan(app: FastAPI):
     print("👋 Hasta luego!")
 
 
-app = FastAPI(title="Job Hunter", lifespan=lifespan)
+app = FastAPI(title="Job Hunter v2", lifespan=lifespan)
 
 
 @app.get("/")
 async def root():
-    return {"status": "running", "service": "Job Hunter"}
+    return {"status": "running", "service": "Job Hunter v2", "ai": "DeepSeek"}
 
 
 @app.get("/health")
@@ -95,7 +97,7 @@ async def stats():
         return {
             "profiles": profiles.scalar(),
             "jobs": jobs.scalar(),
-            "matches": matches.scalar()
+            "matches": matches.scalar(),
         }
 
 

@@ -45,7 +45,7 @@ async def create():
                 "Gestión de proyectos", "SAP", "Excel avanzado"
             ],
             years_experience=4,
-            active=True
+            active=True,
         )
         
         session.add(profile)

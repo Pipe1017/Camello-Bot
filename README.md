@@ -1,75 +1,79 @@
-# 🎯 Job Hunter
+# Job Hunter v2 — Refactor con DeepSeek + Scraping Mejorado
 
-Sistema automatizado de búsqueda de empleo con IA local.
+## Cambios principales vs v1
 
-## Características
+### 🤖 IA: Ollama → DeepSeek API
+- **Antes**: Mistral 7B local via Ollama (lento en GTX 1050, respuestas inconsistentes)
+- **Ahora**: DeepSeek V3.2 via API (OpenAI-compatible, ~$0.28/M tokens, respuestas precisas)
+- Ya no necesitas GPU ni Ollama corriendo
+- El costo es mínimo: ~100 evaluaciones/día ≈ $0.05 USD/día
 
-- 🔍 Scraping de Computrabajo y LinkedIn
-- 🤖 Evaluación con IA local (Ollama + Mistral/Llama)
-- 👥 Multi-perfil: cada persona recibe ofertas en su Telegram
-- 📄 Análisis basado en CV real
-- 🐳 Docker ready con soporte GPU
+### 🔍 Scraping mejorado
+- **Nueva fuente**: ElEmpleo.com (uno de los más grandes de Colombia)
+- **Reintentos automáticos** con backoff exponencial
+- **Rotación de User-Agent** para evitar bloqueos
+- **Bloqueo de imágenes/fonts** para acelerar carga
+- **Fetch de descripciones**: ahora visita cada oferta para obtener la descripción completa
+- **Múltiples selectores CSS** por sitio (fallback si cambian el HTML)
+- **Scroll progresivo** para cargar contenido lazy
 
-## Setup Rápido (Mac - Desarrollo)
+### 📊 Evaluación más precisa
+- Con descripción completa, DeepSeek puede evaluar skills reales vs requeridos
+- Filtro rápido mejorado: descarta por keywords del título antes de gastar API
+- Mejor parsing de JSON (limpieza de markdown, backticks, etc.)
 
+### 🐳 Docker simplificado
+- Eliminado servicio Ollama del docker-compose
+- Solo 1 contenedor en vez de 2
+- Menos RAM necesaria (~500MB vs 6GB+)
+
+## Setup
+
+### 1. Obtener API key de DeepSeek
 ```bash
-# Instalar Ollama
-brew install ollama
-ollama pull mistral:7b-instruct-q4_K_M
+# Registrarse en https://platform.deepseek.com
+# Crear API key en: https://platform.deepseek.com/api_keys
+# Nuevos usuarios reciben 5M tokens gratis
+```
 
-# Clonar y configurar
-git clone <repo>
-cd job-hunter
+### 2. Configurar .env
+```bash
 cp .env.example .env
-# Editar .env con tokens de Telegram
+# Editar con tus valores:
+# - TELEGRAM_BOT_TOKEN
+# - TELEGRAM_ADMIN_CHAT_ID  
+# - DEEPSEEK_API_KEY
+```
 
-# Instalar dependencias
-python3 -m venv venv
-source venv/bin/activate
+### 3. Ejecutar
+```bash
+# Con Docker
+docker compose up -d
+
+# Sin Docker (desarrollo)
 pip install -r requirements.txt
 playwright install chromium
-
-# Correr
-python -m app.main
+python create_profile.py
+python test_local.py scrapers  # probar scrapers
+python test_local.py ai        # probar DeepSeek
+python test_local.py full      # flujo completo
+python -m app.main             # iniciar servicio
 ```
 
-## Deploy en Ubuntu (Servidor con GPU)
+## Fuentes de empleo (8 scrapers)
+| Fuente | Tipo | Notas |
+|--------|------|-------|
+| LinkedIn | General | Colombia, últimos 7 días |
+| Computrabajo | General | Por rol y ciudad |
+| ElEmpleo | General | **NUEVO** - Portal grande de Colombia |
+| Magneto | General | Empresas colombianas |
+| ISA | Corporativo | Empresa de energía |
+| Grupo Argos | Corporativo | Conglomerado industrial |
+| Hatch | Corporativo | Consultoría de ingeniería |
+| Siemens | Corporativo | Tecnología/ingeniería |
 
-```bash
-# Instalar drivers NVIDIA
-sudo apt install nvidia-driver-535
-sudo reboot
-
-# Instalar Docker + NVIDIA Container Toolkit
-sudo apt install docker.io docker-compose-v2
-# (ver docs para nvidia-container-toolkit)
-
-# Clonar y configurar
-git clone <repo>
-cd job-hunter
-cp .env.example .env
-nano .env
-
-# Levantar
-docker compose up -d
-docker compose logs -f
-```
-
-## Comandos del Bot
-
-- `/nuevo_perfil` - Crear perfil con CV
-- `/buscar_ahora` - Forzar búsqueda
-- `/mis_ofertas` - Ver ofertas pendientes
-- `/pausar` / `/reanudar` - Notificaciones
-- `/perfiles` - Ver todos (admin)
-
-## Variables de Entorno
-
-| Variable | Default | Descripción |
-|----------|---------|-------------|
-| TELEGRAM_BOT_TOKEN | - | Token de @BotFather |
-| TELEGRAM_ADMIN_CHAT_ID | - | Tu chat ID |
-| OLLAMA_MODEL | mistral:7b-instruct-q4_K_M | Modelo de IA |
-| SEARCH_INTERVAL_HOURS | 2 | Frecuencia de búsqueda |
-| MIN_SCORE_TO_NOTIFY | 6 | Score mínimo para notificar |
-| MAX_JOBS_PER_SOURCE | 10 | Ofertas por fuente |
+## Costos estimados DeepSeek API
+- ~500 tokens input + ~200 output por evaluación
+- 50 evaluaciones/día ≈ $0.02 USD/día
+- 200 evaluaciones/día ≈ $0.08 USD/día
+- Presupuesto mensual: ~$1-3 USD

@@ -36,7 +36,6 @@ class TelegramBot:
         self.app.add_handler(CommandHandler("pausar", self.cmd_pausar))
         self.app.add_handler(CommandHandler("reanudar", self.cmd_reanudar))
         
-        # Conversación nuevo perfil
         conv_handler = ConversationHandler(
             entry_points=[CommandHandler("nuevo_perfil", self.new_profile_start)],
             states={
@@ -49,7 +48,6 @@ class TelegramBot:
             fallbacks=[CommandHandler("cancelar", self.new_profile_cancel)],
         )
         self.app.add_handler(conv_handler)
-        
         self.app.add_handler(CallbackQueryHandler(self.handle_callback))
         
         await self.app.initialize()
@@ -204,7 +202,7 @@ class TelegramBot:
     
     async def new_profile_cv(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         document = update.message.document
-        await update.message.reply_text("📄 Procesando CV...")
+        await update.message.reply_text("📄 Procesando CV con IA...")
         
         file = await document.get_file()
         file_bytes = await file.download_as_bytearray()
@@ -216,12 +214,15 @@ class TelegramBot:
         context.user_data["cv_text"] = cv_data["cv_text"]
         context.user_data["skills"] = cv_data["skills"]
         
-        skills_text = ", ".join(cv_data["skills"][:8]) or "No detectados"
-        await update.message.reply_text(
-            f"✅ CV procesado\n\nSkills: {skills_text}\n\n"
-            f"¿Qué roles buscas? (separados por coma)\n"
-            f"Ej: analista de datos, ingeniero de datos"
-        )
+        skills_text = ", ".join(cv_data["skills"][:10]) or "No detectados"
+        suggested = ", ".join(cv_data.get("suggested_roles", [])[:5])
+        
+        text = f"✅ CV procesado\n\nSkills: {skills_text}\n"
+        if suggested:
+            text += f"Roles sugeridos: {suggested}\n"
+        text += f"\n¿Qué roles buscas? (separados por coma)\nEj: analista de datos, ingeniero de datos"
+        
+        await update.message.reply_text(text)
         return WAITING_ROLES
     
     async def new_profile_roles(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -261,7 +262,7 @@ class TelegramBot:
                 cities=context.user_data["cities"],
                 min_salary=salary,
                 skills=context.user_data.get("skills", []),
-                active=True
+                active=True,
             )
             session.add(profile)
             await session.commit()
@@ -313,21 +314,27 @@ class TelegramBot:
         emoji = "🔥" if match.score >= 8 else "⭐" if match.score >= 6 else "👀"
         
         text = f"{emoji} Score {match.score:.1f}/10\n\n"
-        text += f"*{job.title}*\n"
+        text += f"*{self._escape_md(job.title)}*\n"
         if job.company:
-            text += f"🏢 {job.company}\n"
+            text += f"🏢 {self._escape_md(job.company)}\n"
         if job.salary_raw:
-            text += f"💰 {job.salary_raw}\n"
+            text += f"💰 {self._escape_md(job.salary_raw)}\n"
         if job.location:
-            text += f"📍 {job.location}\n"
+            text += f"📍 {self._escape_md(job.location)}\n"
+        text += f"📡 {job.source}\n"
         
         summary = analysis.get("summary", "")
         if summary:
-            text += f"\n📝 {summary}\n"
+            text += f"\n📝 {self._escape_md(summary)}\n"
         
         rec = analysis.get("recommendation", "")
         if rec:
-            text += f"\n🎯 {rec}"
+            text += f"\n🎯 {self._escape_md(rec)}"
+        
+        # Skills que matchean
+        match_skills = analysis.get("match_skills", [])
+        if match_skills:
+            text += f"\n✅ Skills: {', '.join(match_skills[:5])}"
         
         keyboard = [
             [
@@ -337,9 +344,26 @@ class TelegramBot:
             [InlineKeyboardButton("🔗 Ver oferta", url=job.url)]
         ]
         
-        await self.app.bot.send_message(
-            chat_id=chat_id,
-            text=text,
-            parse_mode="Markdown",
-            reply_markup=InlineKeyboardMarkup(keyboard)
-        )
+        try:
+            await self.app.bot.send_message(
+                chat_id=chat_id,
+                text=text,
+                parse_mode="Markdown",
+                reply_markup=InlineKeyboardMarkup(keyboard),
+            )
+        except Exception:
+            # Fallback sin Markdown si falla el parsing
+            await self.app.bot.send_message(
+                chat_id=chat_id,
+                text=text.replace('*', ''),
+                reply_markup=InlineKeyboardMarkup(keyboard),
+            )
+    
+    @staticmethod
+    def _escape_md(text: str) -> str:
+        """Escapa caracteres especiales de Markdown."""
+        if not text:
+            return ""
+        for char in ['_', '[', ']', '(', ')', '~', '`', '>', '#', '+', '-', '=', '|', '{', '}', '.', '!']:
+            text = text.replace(char, f'\\{char}')
+        return text

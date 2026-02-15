@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 import json
 from typing import Optional
-import ollama as ollama_client
+from openai import AsyncOpenAI
 
 from app.config import settings
 
@@ -20,24 +20,38 @@ async def extract_text_from_pdf(pdf_path: str) -> str:
 
 
 async def extract_skills_with_ai(cv_text: str) -> dict:
-    """Usa IA para extraer skills del CV."""
+    """Usa DeepSeek para extraer skills del CV."""
+    client = AsyncOpenAI(
+        api_key=settings.deepseek_api_key,
+        base_url=settings.deepseek_base_url,
+    )
+    
     prompt = f"""Analiza este CV y extrae información estructurada.
 
 CV:
-{cv_text[:4000]}
+{cv_text[:5000]}
 
-Responde SOLO con JSON:
-{{"skills": ["skill1", "skill2"], "years_experience": 3, "suggested_roles": ["rol1", "rol2"], "summary": "Resumen breve"}}
+Responde SOLO con JSON válido (sin markdown ni backticks):
+{{"skills": ["skill1", "skill2"], "years_experience": 3, "suggested_roles": ["rol1", "rol2"], "summary": "Resumen breve del perfil"}}
 """
     
     try:
-        response = ollama_client.chat(
-            model=settings.ollama_model,
-            messages=[{"role": "user", "content": prompt}],
-            options={"temperature": 0.1}
+        response = await client.chat.completions.create(
+            model=settings.deepseek_model,
+            messages=[
+                {"role": "system", "content": "Eres un analizador de CVs. Responde SOLO con JSON válido."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.1,
+            max_tokens=500,
         )
         
-        content = response["message"]["content"]
+        content = response.choices[0].message.content.strip()
+        
+        # Limpiar markdown
+        content = re.sub(r'^```(?:json)?\s*', '', content)
+        content = re.sub(r'\s*```$', '', content)
+        
         json_match = re.search(r'\{[\s\S]*\}', content)
         if json_match:
             return json.loads(json_match.group())
@@ -45,7 +59,7 @@ Responde SOLO con JSON:
         return {"skills": [], "years_experience": None, "suggested_roles": []}
     
     except Exception as e:
-        print(f"Error extrayendo skills: {e}")
+        print(f"Error extrayendo skills con DeepSeek: {e}")
         return {"skills": [], "years_experience": None, "suggested_roles": []}
 
 
