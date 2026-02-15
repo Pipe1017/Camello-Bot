@@ -1,0 +1,41 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: job-hunter-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - DOCKER_CONTAINER=1
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+
+  app:
+    build: .
+    container_name: job-hunter-app
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
+      - TELEGRAM_ADMIN_CHAT_ID=${TELEGRAM_ADMIN_CHAT_ID}
+      - OLLAMA_HOST=http://ollama:11434
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-mistral:7b-instruct-q4_K_M}
+      - DATABASE_URL=sqlite+aiosqlite:///./data/jobs.db
+      - SEARCH_INTERVAL_HOURS=${SEARCH_INTERVAL_HOURS:-2}
+      - MIN_SCORE_TO_NOTIFY=${MIN_SCORE_TO_NOTIFY:-6}
+      - MAX_JOBS_PER_SOURCE=${MAX_JOBS_PER_SOURCE:-10}
+      - DOCKER_CONTAINER=1
+    restart: unless-stopped
+
+volumes:
+  ollama_data:

@@ -1,0 +1,24 @@
+# Archivos de entorno (CLAVES SECRETAS AQUÍ)
+.env
+*.env
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Modelos de IA (Son muy pesados para Git)
+*.gguf
+*.bin
+models/
+
+# Docker (si tienes volúmenes locales)
+docker-data/
+
+# IDEs
+.vscode/
+.idea/
+
+# Logs
+*.log

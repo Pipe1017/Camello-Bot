@@ -1,0 +1,28 @@
+# Web framework
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+
+# Scraping
+playwright==1.41.0
+beautifulsoup4==4.12.3
+httpx>=0.25.0
+
+# Database
+sqlalchemy==2.0.25
+aiosqlite==0.19.0
+
+# Telegram
+python-telegram-bot==20.7
+
+# AI / Ollama
+ollama==0.1.6
+
+# PDF parsing
+pdfplumber==0.10.3
+
+# Utils
+python-dotenv==1.0.0
+pydantic==2.5.3
+pydantic-settings==2.1.0
+apscheduler==3.10.4
+rich==13.7.0
